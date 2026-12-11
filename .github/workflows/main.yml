@@ -1,0 +1,358 @@
+name: Build APK
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.7
+      - name: Create project files
+        run: |
+          mkdir -p "src/app"
+          cat > "src/app/build.gradle" <<'TBEOF'
+          plugins { id 'com.android.application' }
+          android {
+              namespace 'com.syria.taskboard'
+              compileSdk 34
+              defaultConfig {
+                  applicationId 'com.syria.taskboard'
+                  minSdk 24
+                  targetSdk 34
+                  versionCode 1
+                  versionName '1.0'
+              }
+              compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+          }
+          TBEOF
+          mkdir -p "src/app/src/main"
+          cat > "src/app/src/main/AndroidManifest.xml" <<'TBEOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <application android:label="Task Board" android:icon="@drawable/ic_launcher" android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
+                  <activity android:name=".MainActivity" android:exported="true" android:windowSoftInputMode="adjustResize">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN"/>
+                          <category android:name="android.intent.category.LAUNCHER"/>
+                      </intent-filter>
+                  </activity>
+                  <receiver android:name=".TaskWidget" android:exported="true">
+                      <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+                      <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_info"/>
+                  </receiver>
+              </application>
+          </manifest>
+          TBEOF
+          mkdir -p "src/app/src/main/assets"
+          cat > "src/app/src/main/assets/index.html" <<'TBEOF'
+          <!DOCTYPE html>
+          <html lang="en"><head><meta charset="utf-8"><title>Sy’ria’s Task Board</title>
+          <meta name="claude:search" content="A phone-sized life planner styled like a dark purple task board with six tabs: Board (weekly focus, week navigation, habits, daily tasks with priorities), Reports, Websites, Social, Money and Studio, a 3D office where you tap an AI agent to chat and have it add tasks. Similar to a productivity dashboard or agent office.">
+          <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+          <style>
+          :root{--bg:#0b0716;--cd:#150f2b;--ln:#2a2150;--tx:#f4f0ff;--mu:#a79ccc;--ac:#7c3aed;--a2:#241a4a;--ok:#34d399;--wn:#facc15;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:dark}
+          @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f0b1d;--cd:#1a1430;--ln:#2e2552;--tx:#f1edff;--mu:#9d93c4;--ac:#8b5cf6;--a2:#2a1f4e;--ok:#34d399;--wn:#fbbf24;color-scheme:dark}}
+          :root[data-theme="dark"]{--bg:#0f0b1d;--cd:#1a1430;--ln:#2e2552;--tx:#f1edff;--mu:#9d93c4;--ac:#8b5cf6;--a2:#2a1f4e;--ok:#34d399;--wn:#fbbf24;color-scheme:dark}
+          html{scroll-padding-top:env(safe-area-inset-top,0px)}*{box-sizing:border-box}
+          body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+          main{max-width:580px;margin:0 auto;padding:12px 12px 50px}
+          h1{font-size:22px;margin:4px 0 10px}h2{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--mu);margin:18px 0 8px}
+          .sc{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;margin-bottom:6px}
+          button,input,select,textarea{font:inherit;color:var(--tx)}
+          .pl{border:1px solid var(--ln);background:var(--cd);border-radius:999px;padding:7px 15px;font-weight:600;cursor:pointer;white-space:nowrap;flex:none}
+          .pl.on{background:var(--ac);border-color:var(--ac);color:#fff}
+          .cd{background:var(--cd);border:1px solid var(--ln);border-radius:16px;padding:13px;margin-bottom:10px}
+          .fc{background:linear-gradient(135deg,var(--ac),#c026d3);color:#fff;border:0}
+          .fc small{font-weight:700;letter-spacing:.06em;opacity:.85}
+          .fc input{width:100%;background:transparent;border:0;border-bottom:1px dashed rgba(255,255,255,.5);color:#fff;font-weight:700;font-size:19px;padding:4px 0;outline:0}
+          .fc input::placeholder{color:rgba(255,255,255,.7)}
+          .r{display:flex;align-items:center;gap:10px}.g{flex:1;min-width:0}.mu{color:var(--mu);font-size:13px}
+          .dy{display:flex;gap:5px;margin-top:8px}
+          .d{width:30px;height:30px;border-radius:50%;border:2px solid var(--ln);background:none;color:var(--mu);font-size:11px;font-weight:700;cursor:pointer;padding:0}
+          .d.on{background:var(--ok);border-color:var(--ok);color:#fff}.d.td{border-color:var(--ac)}
+          .tk{display:flex;gap:10px;align-items:center;padding:9px 11px;border:1px solid var(--ln);border-left:4px solid var(--ac);border-radius:12px;background:var(--cd);margin-bottom:7px}
+          .tk.dn{opacity:.5}.tk.dn .tt{text-decoration:line-through}.tk.p1{border-left-color:#ef4444}.tk.p3{border-left-color:var(--mu)}
+          .ck{width:26px;height:26px;border-radius:50%;border:2px solid var(--mu);background:none;color:#fff;cursor:pointer;flex:none;padding:0}
+          .tk.dn .ck{background:var(--ok);border-color:var(--ok)}
+          .x{border:0;background:none;color:var(--mu);font-size:20px;cursor:pointer}
+          .in{width:100%;border:1px solid var(--ln);background:var(--cd);border-radius:12px;padding:9px 11px}
+          .fm{display:grid;grid-template-columns:1fr 1fr;gap:7px}.fm .w{grid-column:1/3}
+          .bt{border:0;background:var(--ac);color:#fff;border-radius:12px;padding:10px 16px;font-weight:700;cursor:pointer}
+          .bar{height:8px;background:var(--a2);border-radius:9px;overflow:hidden;margin-top:6px}.bar i{display:block;height:100%;background:var(--ac)}
+          .tl{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+          .tl .cd{margin:0}.tl .v{font-size:22px;font-weight:800;margin-top:2px}.tl input{border:0;background:none;font-size:22px;font-weight:800;width:100%;padding:0;outline:0}
+          .sm{display:inline-block;background:#fff3c4;color:#6b5200;border-radius:8px;padding:4px 9px;font-size:12px;font-weight:700;margin-bottom:8px}
+          textarea{width:100%;min-height:80px;border:1px solid var(--ln);background:var(--bg);border-radius:10px;padding:8px;resize:vertical}
+          #vp{height:320px;overflow:hidden;border-radius:16px;border:1px solid var(--ln);background:linear-gradient(#e9edf3,#c9d1dc);position:relative;touch-action:none;cursor:grab}
+          #iso{position:absolute;left:50%;top:50%;width:420px;height:280px;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:1fr 1fr;gap:6px;transform-origin:0 0}
+          .rm{background:rgba(255,255,255,.55);border:2px solid #8fa0b5;position:relative;border-radius:6px}.rm b{position:absolute;left:5px;top:3px;font-size:9px;color:#334;text-transform:uppercase}
+          .ds{position:absolute;bottom:14px;left:12px;width:46px;height:18px;background:var(--ln);border-radius:3px;box-shadow:0 6px 0 var(--mu)}
+          .ag{position:absolute;right:12px;top:26px;width:42px;height:42px;border-radius:50%;border:3px solid #fff;color:#fff;font-weight:800;cursor:pointer;transform:rotateZ(40deg) rotateX(-58deg);padding:0;font-size:15px;box-shadow:0 6px 8px rgba(0,0,0,.35)}
+          .zc{position:absolute;right:8px;bottom:8px;display:flex;gap:5px}.zc button{border:0;background:var(--ac);color:#fff;border-radius:8px;width:36px;height:34px;font-weight:800;cursor:pointer}
+          .ms{max-height:260px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;margin:8px 0}
+          .m{padding:8px 11px;border-radius:12px;max-width:88%;white-space:pre-wrap}.m.a{background:var(--a2)}.m.u{background:var(--ac);color:#fff;align-self:flex-end}.m.a{font-style:italic;background:rgba(124,58,237,.2)}
+          #tabs{background:var(--cd);border:1px solid var(--ln);border-radius:14px;padding:5px}#tabs .pl{border:0;background:none;color:var(--mu);border-radius:10px}#tabs .pl.on{background:var(--ac);color:#fff}
+          .eb{border:0;background:rgba(255,255,255,.22);color:#fff;border-radius:10px;padding:9px 14px;font-weight:700;cursor:pointer}
+          .sq{border:1px solid var(--ln);background:var(--cd);border-radius:10px;width:36px;height:36px;color:var(--tx);cursor:pointer;font-size:18px}
+          .dt{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px}
+          .hb{border-left:4px solid;padding:6px 0 8px 10px;margin-top:10px}.dc{display:flex;flex-direction:column;align-items:center;gap:3px;flex:1}.dc .d{width:34px;height:34px}.hb .dy{margin-top:6px;gap:0}
+          .nb{display:inline-block;background:var(--ac);color:#fff;border-radius:50%;width:22px;height:22px;text-align:center;font-size:12px;line-height:22px;font-weight:700;margin-right:4px}
+          .day.tdy{border-color:var(--ac);box-shadow:0 0 0 1px var(--ac)}
+          .big{color:var(--ac);font-size:26px;font-weight:800}.tl input.big{font-size:26px;color:var(--ac)}.tl input.pv{width:64px;font-size:13px;font-weight:400;border-bottom:1px solid var(--ln)}
+          .sub{display:flex;gap:18px;border-bottom:1px solid var(--ln);margin-bottom:10px}.sub button{border:0;background:none;color:var(--mu);font-weight:700;padding:8px 0;cursor:pointer}.sub button.on{color:var(--tx);border-bottom:2px solid var(--ac)}
+          .eyb{color:var(--ac);font-size:12px;font-weight:800;letter-spacing:.08em}.hd{font-size:26px;line-height:1.2;font-weight:800;margin:8px 0 12px}
+          .vb{position:absolute;right:8px;top:8px;background:#000;color:#fff;border-radius:10px;padding:5px 11px;font-weight:700;border:2px solid var(--ac);z-index:3}.hn{position:absolute;left:8px;top:8px;background:rgba(255,255,255,.92);color:#222;border-radius:10px;padding:5px 9px;font-size:12px;z-index:2;max-width:68%}
+          .pt{position:absolute;bottom:10px;width:12px;height:12px;border-radius:50%;background:#4ade80}.bdg{background:var(--a2);font-weight:800;border-radius:8px;padding:9px 9px;font-size:13px}
+          .lk{border:0;background:none;text-decoration:underline;font-weight:700;padding:0;margin-top:10px;cursor:pointer}
+          </style></head><body><main>
+          <h1 id="ttl"></h1><div class="sc" id="tabs"></div><div id="v"></div>
+          <script>
+          var DN=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'],MN=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+          var CATS=['Study','Fitness','Work','Life','Side income'];
+          var PLAN={0:[['Work shift (9:30 to 1pm)','Work',3.5]],1:[['Gym, before Muay Thai','Fitness',1.5],['Muay Thai 7 to 9pm','Fitness',2]],2:[['After-school club 2:30 to 4:30','Work',2],['Gym','Fitness',1.5]],3:[['Work (morning)','Work',4],['After-school club 3 to 5','Work',2],['Muay Thai 7 to 9pm','Fitness',2],['Gym','Fitness',1.5]],4:[['College 9 to 6','Study',9],['Muay Thai','Fitness',2]],5:[['College 9 to 6','Study',9]],6:[['Gym','Fitness',1.5]]};
+          var HB=[['h1','Train (gym or Muay Thai)'],['h2','5k steps'],['h3','30 min engineering study'],['h4','Planned meals, no chocolate or cake']];
+          var AG=[['Manager','M','#8b5cf6','the whole week: priorities, schedule, and which agent handles what'],['Study','S','#0ea5e9','college, engineering applications and study plans'],['Fitness','F','#ef4444','gym, Muay Thai, steps and food habits'],['Money','£','#16a34a','budget, savings and side-income ideas'],['Content','C','#f59e0b','LinkedIn, social posts and personal brand'],['Facility','Fa','#64748b','sleep, routines and keeping life admin tidy']];
+          var CC={Study:'#0ea5e9',Fitness:'#22c55e',Work:'#facc15',Life:'#ec4899','Side income':'#a78bfa'},HC=['#22c55e','#facc15','#0ea5e9','#ec4899'];
+          var TABS=['Board','Reports','Websites','Social','Money','Studio'];
+          var S={edf:false,open:true,sel:'',focus:'',tasks:[],done:{},hab:{},m:{},posts:'',mon:[],goal:'',tab:'Board',cat:'All',off:0,rg:'Last 7 days',rp:'Weekly',chat:{},ag:0,z:1,px:0,py:0};
+          try{var R=localStorage.getItem('tb2');if(R)Object.assign(S,JSON.parse(R))}catch(e){}
+          function wsum(){try{if(window.Android){var o=items(NOW).filter(function(x){return !x.dn}).slice(0,5).map(function(x){return '• '+x.t});window.Android.save(o.length?o.join('\n'):'All done today ✓')}}catch(e){}}
+          function sv(){wsum();try{var c=Object.assign({},S);localStorage.setItem('tb2',JSON.stringify(c))}catch(e){}}
+          function E(s){return String(s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+          function iso(d){return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2)}
+          var NOW=new Date(),TK=iso(NOW);
+          function wk(off){var m=new Date(NOW);m.setDate(NOW.getDate()-((NOW.getDay()+6)%7)+(off||0)*7);var a=[];for(var i=0;i<7;i++){var d=new Date(m);d.setDate(m.getDate()+i);a.push(d)}return a}
+          function items(d){var k=iso(d),o=[];(PLAN[d.getDay()]||[]).forEach(function(p,i){var id='r'+i;o.push({id:id,t:p[0],c:p[1],h:p[2],p:2,n:'',tpl:1,dn:!!S.done[k+id],k:k})});S.tasks.forEach(function(t){if(t.d===k)o.push({id:t.id,t:t.t,c:t.c,h:t.h,p:t.p,n:t.n,tpl:0,dn:!!t.dn,k:k})});o.sort(function(a,b){return a.p-b.p});return o}
+          function streak(id){var n=0,d=new Date(NOW),h=S.hab[id]||{};if(!h[iso(d)])d.setDate(d.getDate()-1);while(h[iso(d)]){n++;d.setDate(d.getDate()-1)}return n}
+          function rng(a){return a[0].getDate()+' '+MN[a[0].getMonth()]+' – '+a[6].getDate()+' '+MN[a[6].getMonth()]}
+          function tile(k,l,p){return '<div class="cd"><div class="mu">'+l+'</div><input data-m="'+k+'" value="'+E(S.m[k]||'')+'" placeholder="'+(p||'0')+'"></div>'}
+          function stats(days){var t=0,dn=0,hp=0,hd=0;days.forEach(function(d){items(d).forEach(function(x){t++;hp+=x.h||0;if(x.dn){dn++;hd+=x.h||0}})});var hs=0,hz=days.length*HB.length;HB.forEach(function(H){days.forEach(function(d){if((S.hab[H[0]]||{})[iso(d)])hs++})});return{t:t,dn:dn,hp:hp,hd:hd,hs:hs,hz:hz}}
+          function board(){
+           var w=wk(S.off),st=stats(w),open=st.t-st.dn;
+           var h='<div class="cd fc"><div class="r"><div class="g"><small>THIS WEEK’S FOCUS</small><input id="fo" '+(S.edf?'':'readonly ')+'placeholder="Stay Focused, don’t forget to rest" value="'+E(S.focus)+'"></div><button class="eb" data-edf="1">'+(S.edf?'Done':'Edit')+'</button></div></div>';
+           h+='<div class="r" style="margin-bottom:6px"><button class="sq" data-off="-1">‹</button><b class="g" style="text-align:center">'+rng(w)+'</b><button class="sq" data-off="1">›</button><button class="bt" data-off="0">Today</button></div>';
+           h+='<div class="mu" style="margin:6px 0">Planned this week: '+st.hp+' h · Open tasks this week: '+open+'</div><div class="sc"><button class="pl'+(S.cat==='All'?' on':'')+'" data-cat="All">All</button>';
+           CATS.forEach(function(c){h+='<button class="pl'+(S.cat===c?' on':'')+'" data-cat="'+c+'"><i class="dt" style="background:'+CC[c]+'"></i>'+c+'</button>'});
+           h+='</div><div class="cd"><b style="font-size:17px">Habits</b>';
+           HB.forEach(function(H,hi){var col=HC[hi];h+='<div class="hb" style="border-left-color:'+col+'"><div class="r"><b class="g">'+E(H[1])+'</b><span class="mu">Streak: '+streak(H[0])+' days</span></div><div class="dy">';
+            w.forEach(function(d){var k=iso(d),on=(S.hab[H[0]]||{})[k];h+='<div class="dc"><span class="mu">'+DN[d.getDay()][0]+'</span><button class="d" data-h="'+H[0]+'" data-k="'+k+'" style="border-color:'+col+';'+(on?'background:'+col:'')+'"></button></div>'});
+            h+='</div></div>'});
+           h+='</div>';
+           w.forEach(function(d){var k=iso(d),its=items(d).filter(function(x){return S.cat==='All'||x.c===S.cat}),hp=0;its.forEach(function(x){hp+=x.h||0});
+            h+='<div class="cd day'+(k===TK?' tdy':'')+'"><div class="r"><div class="g"><b style="font-size:17px">'+DN[d.getDay()]+'</b><div class="mu">'+MN[d.getMonth()]+' '+d.getDate()+'</div><div class="mu">Planned: '+hp+' h</div></div><button class="x" data-plus="'+k+'">+</button></div><div style="margin-top:8px">';
+            if(!its.length)h+='<div class="mu">Nothing planned.</div>';
+            its.forEach(function(x,i){var C=CC[x.c]||'#8b5cf6';h+='<div class="tk'+(x.dn?' dn':'')+'" style="border-left-color:'+C+';background:linear-gradient(90deg,'+C+'26,transparent)"><button class="ck" style="border-color:'+C+'" data-c="'+x.k+'|'+x.id+'|'+x.tpl+'">'+(x.dn?'✓':'')+'</button><div class="g"><div class="tt"><span class="nb">'+(i+1)+'</span> '+E(x.t)+'</div><div class="mu">'+(x.tpl?'⟳ Weekly · ':E(x.c)+' · ')+'Priority '+x.p+' · Est. '+x.h+' h</div>'+(x.n?'<div class="mu">Note: '+E(x.n)+'</div>':'')+'</div>'+(x.tpl?'':'<button class="x" data-del="'+x.id+'">×</button>')+'</div>'});
+            h+='</div></div>'});
+           h+='<h2>Add task</h2><div class="cd fm"><input class="in w" id="nt" placeholder="Task title"><select class="in" id="nd">';
+           w.forEach(function(d){h+='<option value="'+iso(d)+'"'+(iso(d)===(S.sel||TK)?' selected':'')+'>'+DN[d.getDay()]+' '+d.getDate()+'</option>'});
+           h+='</select><select class="in" id="nc">'+CATS.map(function(c){return '<option>'+c+'</option>'}).join('')+'</select><select class="in" id="np"><option value="1">Priority 1</option><option value="2" selected>Priority 2</option><option value="3">Priority 3</option></select><input class="in" id="nh" type="number" step="0.5" min="0" placeholder="Est. hours" value="1"><input class="in w" id="nn" placeholder="Note (optional)"><button class="bt w" id="add">+ Add task</button></div>';
+           return h}
+          function reports(){
+           var h='<div class="sub">'+['Daily','Weekly','Monthly','Research'].map(function(r){return '<button class="'+(S.rp===r?'on':'')+'" data-rp="'+r+'">'+r+'</button>'}).join('')+'</div>';
+           if(S.rp==='Research')return h+'<div class="cd"><div class="eyb">RESEARCH NOTES</div><textarea data-m="research" placeholder="Ideas, links, things to look into…" style="min-height:180px;margin-top:8px">'+E(S.m.research||'')+'</textarea></div>';
+           var days,lab;
+           if(S.rp==='Daily'){days=[NOW];lab=DN[NOW.getDay()].toUpperCase()+', '+MN[NOW.getMonth()].toUpperCase()+' '+NOW.getDate()}
+           else if(S.rp==='Weekly'){days=wk(0);lab=rng(days).toUpperCase()}
+           else{days=[];var n=new Date(NOW.getFullYear(),NOW.getMonth()+1,0).getDate();for(var i=1;i<=n;i++)days.push(new Date(NOW.getFullYear(),NOW.getMonth(),i));lab=MN[NOW.getMonth()].toUpperCase()+' '+NOW.getFullYear()}
+           var s=stats(days),op=s.t-s.dn,pc=s.t?Math.round(s.dn/s.t*100):0,hp=s.hz?Math.round(s.hs/s.hz*100):0,best=0,bn='';
+           HB.forEach(function(H){var n=streak(H[0]);if(n>best){best=n;bn=H[1]}});
+           var hl=!s.t?'Nothing planned yet. Add a task to get started.':op?op+' task'+(op===1?'':'s')+' still open, '+pc+'% done and '+hp+'% of habits ticked':'Everything on your list is done. Don’t forget to rest.';
+           function T(a,b){return '<div class="cd"><div class="big">'+a+'</div><div class="mu">'+b+'</div></div>'}
+           h+='<div class="cd"><div class="eyb">'+S.rp.toUpperCase()+' REPORT · '+lab+'</div><div class="sm" style="display:block;margin-top:8px">LIVE FROM YOUR BOARD — based on what you’ve ticked</div><div class="hd">'+hl+'</div><div class="tl">'+T(s.dn+' / '+s.t,'tasks done')+T(s.hd+' / '+s.hp+' h','hours done vs planned')+T(s.hs+' / '+s.hz,'habit ticks')+T(best,'longest habit streak (days)'+(bn?': '+E(bn):''))+'</div></div>';
+           return h}
+          function tile2(k,l){var a=parseFloat(S.m[k]),b=parseFloat(S.m[k+'p']),ch='';if(a===a&&b===b&&b!==0){var c=(a-b)/Math.abs(b)*100;ch=(c>=0?'+':'')+c.toFixed(1)+'%'}
+           return '<div class="cd"><input class="big" data-m="'+k+'" data-p="1" placeholder="0" value="'+E(S.m[k]||'')+'"><div style="font-weight:700">'+l+'</div><div class="mu">Previous: <input class="pv" data-m="'+k+'p" data-p="1" placeholder="–" value="'+E(S.m[k+'p']||'')+'"> · Change: '+(ch||'–')+'</div></div>'}
+          function websites(){var h='<div class="sc">'+['Last 7 days','Last 30 days','Last 90 days'].map(function(r){return '<button class="pl'+(S.rg===r?' on':'')+'" data-rg="'+r+'">'+r+'</button>'}).join('')+'</div><div class="cd"><b style="font-size:20px">Side Income Store</b><div class="sm" style="display:block;margin-top:8px">YOUR NUMBERS — type them in, they save on this device</div><div class="mu">Updated '+MN[NOW.getMonth()]+' '+NOW.getDate()+' · Currency: GBP</div><div class="tl" style="margin-top:10px">';
+           [['sal','Store sales (£), '+S.rg.toLowerCase()],['ord','Store orders, '+S.rg.toLowerCase()],['aov','Average order value (£)'],['vis','Store visits, '+S.rg.toLowerCase()],['lst','Items listed'],['drp','Price drops found']].forEach(function(t){h+=tile2(S.rg+t[0],t[1])});return h+'</div></div>'}
+          function social(){var h='<div class="cd"><b style="font-size:20px">My Channels</b><div class="sm" style="display:block;margin-top:8px">YOUR NUMBERS — type them in, they save on this device</div><div class="mu">Refreshed '+MN[NOW.getMonth()]+' '+NOW.getDate()+'</div><div class="tl" style="margin-top:10px">';
+           [['f','Followers'],['g','Followers gained this week'],['v','Views, last 7 days'],['e','Engagement rate (%)']].forEach(function(t){h+=tile2('soc'+t[0],t[1])});
+           h+='</div></div><div class="cd"><b style="font-size:18px">Top posts</b>';
+           for(var n=1;n<=5;n++)h+='<div class="r" style="margin-top:8px"><span>'+n+'.</span><input class="in g" data-m="pt'+n+'" placeholder="Post title" value="'+E(S.m['pt'+n]||'')+'"><input class="in" style="width:40%" data-m="ps'+n+'" placeholder="views · likes" value="'+E(S.m['ps'+n]||'')+'"></div>';
+           return h+'</div>'}
+          function money(){var inc=0,sp=0;S.mon.forEach(function(e){if(e.a>0)inc+=e.a;else sp-=e.a});var g=parseFloat(S.goal)||0,sv2=inc-sp;
+           var h='<div class="tl"><div class="cd"><div class="mu">In</div><div class="v">£'+inc.toFixed(2)+'</div></div><div class="cd"><div class="mu">Out</div><div class="v">£'+sp.toFixed(2)+'</div></div></div>';
+           h+='<div class="cd"><div class="mu">Left over: £'+sv2.toFixed(2)+'</div><div class="r" style="margin-top:6px"><span class="mu">Savings goal £</span><input class="in" data-goal="1" type="number" value="'+E(S.goal)+'" placeholder="500"></div><div class="bar"><i style="width:'+(g>0?Math.max(0,Math.min(100,sv2/g*100)):0)+'%"></i></div></div>';
+           h+='<h2>Add entry</h2><div class="cd fm"><input class="in" id="ml" placeholder="What for?"><input class="in" id="ma" type="number" step="0.01" placeholder="Amount"><select class="in w" id="mt"><option value="-1">Spent</option><option value="1">Earned</option></select><button class="bt w" id="madd">Add</button></div>';
+           S.mon.slice().reverse().forEach(function(e){var i=S.mon.indexOf(e);h+='<div class="tk"><div class="g">'+E(e.l)+'</div><b style="color:'+(e.a>0?'var(--ok)':'var(--tx)')+'">'+(e.a>0?'+':'-')+'£'+Math.abs(e.a).toFixed(2)+'</b><button class="x" data-md="'+i+'">×</button></div>'});return h}
+          function cap(s){return s.charAt(0).toUpperCase()+s.slice(1)}
+          function studio(){var h='<div id="vp"><div class="hn">Drag to look · pinch to zoom · tap an agent to chat</div><div class="vb">Web</div><div id="iso">';
+           AG.forEach(function(a,i){h+='<div class="rm"><b>'+a[0]+'</b><div class="ds"></div><i class="pt" style="left:'+(48+i*6)+'%"></i><i class="pt" style="left:'+(70-i*4)+'%;bottom:30px"></i><button class="ag" data-ag="'+i+'" style="background:'+a[2]+'">'+a[1]+'</button></div>'});
+           h+='</div><div class="zc"><button data-pan="0,40">▲</button><button data-pan="40,0">◀</button><button data-z="0">Fit</button><button data-pan="-40,0">▶</button><button data-pan="0,-40">▼</button><button data-z="-1">−</button><button data-z="1">+</button></div></div>';
+           if(S.open===false)return h;
+           var a=AG[S.ag],c=S.chat[S.ag]||[];
+           if(!c.length)c=[{r:'a',t:'Hi Sy’ria, I’m your '+a[0]+' agent. '+cap(a[3])+'. What do you need?'}];
+           h+='<div class="cd" style="margin-top:10px"><div class="r"><span class="bdg">'+(a[0]==='Manager'?'MG':a[0].slice(0,2).toUpperCase())+'</span><div class="g"><b style="font-size:17px">'+a[0]+' agent</b><div class="mu">'+E(cap(a[3]))+'.</div></div><button class="bt" data-exit="1">Exit ×</button></div><div class="ms" id="ms">';
+           c.forEach(function(m){h+='<div class="m '+m.r+'">'+E(m.t)+'</div>'});
+           h+='</div><div class="r"><span class="bt" style="background:var(--a2);color:var(--ac)">+</span><input class="in g" id="ci" placeholder="Message..."><button class="bt" id="cs">Send</button></div><button class="lk" data-clr="1">Clear chat</button><div class="mu" style="margin-top:8px">Agents can add and edit tasks, and delete only their own or exact duplicates. They can’t send, post or pay.</div></div>';return h}
+          function view(){q('#ttl').textContent='Sy’ria’s Task Board';
+           q('#tabs').innerHTML=TABS.map(function(t){return '<button class="pl'+(S.tab===t?' on':'')+'" data-tab="'+t+'">'+t+'</button>'}).join('');
+           var f={Board:board,Reports:reports,Websites:websites,Social:social,Money:money,Studio:studio}[S.tab];q('#v').innerHTML=f();if(S.tab==='Studio')iso3()}
+          function q(s){return document.querySelector(s)}
+          function iso3(){var e=q('#iso');if(e)e.style.transform='translate(-50%,-50%) translate('+S.px+'px,'+S.py+'px) rotateX(58deg) rotateZ(-40deg) scale('+S.z+')'}
+          var drag=null;document.addEventListener('pointerdown',function(e){if(e.target.closest('#vp')&&!e.target.closest('button'))drag={x:e.clientX-S.px,y:e.clientY-S.py}});
+          document.addEventListener('pointermove',function(e){if(drag){S.px=e.clientX-drag.x;S.py=e.clientY-drag.y;iso3()}});
+          document.addEventListener('pointerup',function(){drag=null});
+          async function send(){var i=q('#ci'),v=i.value.trim();if(!v)return;var c=S.chat[S.ag]=S.chat[S.ag]||[];c.push({r:'u',t:v});c.push({r:'a',t:'Thinking…'});sv();view();
+           var a=AG[S.ag],open=[];wk(0).forEach(function(d){items(d).forEach(function(x){if(!x.dn)open.push(iso(d)+' '+x.t+' ('+x.c+', P'+x.p+', '+x.h+'h)')})});
+           var hist=c.slice(0,-2).map(function(m){return (m.r==='u'?'Sy’ria: ':'You: ')+m.t}).join('\n');
+           var p='You are the '+a[0]+' agent in Sy’ria’s personal task board. Your focus: '+a[3]+'. Sy’ria is 19, studying an Access to HE engineering course, works part-time, trains Muay Thai and gym. Be warm, brief and practical, plain English. This week’s focus: '+(S.focus||'not set')+'. Open items this week:\n'+open.slice(0,25).join('\n')+'\nToday is '+TK+'.\n\nConversation so far:\n'+hist+'\n\nSy’ria says: '+v+'\n\nReply ONLY with JSON: {"reply":"your message","add":[{"title":"","date":"YYYY-MM-DD","cat":"Study|Fitness|Work|Life|Side income","pri":1,"hours":1}]}. Use an empty add list unless she asked you to add tasks.';
+           var out='The agent chat only works in the web version for now.';
+           try{var sm=await claude.use('sample');if(!sm)throw 0;var r=await sm(p,{cache:false,modelTier:'quick'}),t=r.text,m=t.match(/\{[\s\S]*\}/);try{var j=JSON.parse(m[0]);out=j.reply||t;(j.add||[]).forEach(function(x){if(!x.title)return;S.tasks.push({id:'a'+Date.now()+Math.random().toString(36).slice(2,5),t:String(x.title).slice(0,120),d:/^\d{4}-\d\d-\d\d$/.test(x.date)?x.date:TK,c:CATS.indexOf(x.cat)>-1?x.cat:'Life',p:[1,2,3].indexOf(+x.pri)>-1?+x.pri:2,h:+x.hours||1,n:'Added by '+a[0]+' agent'})});if((j.add||[]).length)out+='\n\n(Added '+j.add.length+' task(s) to your board.)'}catch(e2){out=t}}catch(e){}
+           c[c.length-1]={r:'a',t:out};sv();view();var ms=q('#ms');if(ms)ms.scrollTop=ms.scrollHeight}
+          document.addEventListener('click',function(e){var t=e.target.closest('button');if(!t)return;var D=t.dataset;
+           if(D.tab)S.tab=D.tab;else if(D.off!==undefined)S.off=+D.off?S.off+ +D.off:0;else if(D.cat)S.cat=D.cat;else if(D.rg)S.rg=D.rg;else if(D.rp)S.rp=D.rp;
+           else if(D.h){var m=S.hab[D.h]=S.hab[D.h]||{};m[D.k]=!m[D.k]}
+           else if(D.c){var p=D.c.split('|');if(p[2]==='1')S.done[p[0]+p[1]]=!S.done[p[0]+p[1]];else S.tasks.forEach(function(x){if(x.id===p[1])x.dn=!x.dn})}
+           else if(D.del)S.tasks=S.tasks.filter(function(x){return x.id!==D.del});
+           else if(t.id==='add'){var v=q('#nt').value.trim();if(!v)return;S.tasks.push({id:'t'+Date.now(),t:v,d:q('#nd').value,c:q('#nc').value,p:+q('#np').value,h:parseFloat(q('#nh').value)||0,n:q('#nn').value.trim()})}
+           else if(t.id==='madd'){var a=parseFloat(q('#ma').value);if(!a)return;S.mon.push({l:q('#ml').value.trim()||'Entry',a:a*+q('#mt').value})}
+           else if(D.md)S.mon.splice(+D.md,1);
+           else if(D.edf)S.edf=!S.edf;else if(D.plus){S.sel=D.plus;sv();view();var nt=q('#nt');if(nt){nt.scrollIntoView({block:'center'});nt.focus()}return}else if(D.exit)S.open=false;else if(D.pan){var pp=D.pan.split(',');S.px+=+pp[0];S.py+=+pp[1];sv();iso3();return}else if(D.ag!==undefined){S.ag=+D.ag;S.open=true}else if(D.clr)S.chat[S.ag]=[];
+           else if(D.z!==undefined){S.z=D.z==='0'?1:Math.max(.5,Math.min(2.2,S.z+(+D.z)*.2));if(D.z==='0'){S.px=0;S.py=0}sv();iso3();return}
+           else if(t.id==='cs'){send();return}else return;
+           sv();view()});
+          document.addEventListener('input',function(e){var t=e.target;if(t.id==='fo')S.focus=t.value;else if(t.dataset.m)S.m[t.dataset.m]=t.value;else if(t.id==='po')S.posts=t.value;else if(t.id==='fo')S.focus=t.value;else if(t.dataset.goal)S.goal=t.value;else return;sv()});
+          document.addEventListener('keydown',function(e){if(e.key==='Enter'&&e.target.id==='ci')send()});
+          document.addEventListener('change',function(e){if(e.target.dataset&&e.target.dataset.p){sv();view()}});
+          view();wsum();
+          </script></main></body></html>
+          TBEOF
+          mkdir -p "src/app/src/main/java/com/syria/taskboard"
+          cat > "src/app/src/main/java/com/syria/taskboard/MainActivity.java" <<'TBEOF'
+          package com.syria.taskboard;
+
+          import android.app.Activity;
+          import android.os.Bundle;
+          import android.webkit.JavascriptInterface;
+          import android.webkit.WebSettings;
+          import android.webkit.WebView;
+
+          public class MainActivity extends Activity {
+              private WebView web;
+
+              @Override
+              protected void onCreate(Bundle b) {
+                  super.onCreate(b);
+                  getWindow().setStatusBarColor(0xFF0B0716);
+                  getWindow().setNavigationBarColor(0xFF0B0716);
+                  web = new WebView(this);
+                  web.setBackgroundColor(0xFF0B0716);
+                  WebSettings s = web.getSettings();
+                  s.setJavaScriptEnabled(true);
+                  s.setDomStorageEnabled(true);
+                  web.addJavascriptInterface(new Object() {
+                      @JavascriptInterface
+                      public void save(String text) {
+                          getSharedPreferences("tb", 0).edit().putString("sum", text).apply();
+                          TaskWidget.refresh(MainActivity.this);
+                      }
+                  }, "Android");
+                  web.loadUrl("file:///android_asset/index.html");
+                  setContentView(web);
+              }
+
+              @Override
+              public void onBackPressed() {
+                  moveTaskToBack(true);
+              }
+          }
+          TBEOF
+          mkdir -p "src/app/src/main/java/com/syria/taskboard"
+          cat > "src/app/src/main/java/com/syria/taskboard/TaskWidget.java" <<'TBEOF'
+          package com.syria.taskboard;
+
+          import android.app.PendingIntent;
+          import android.appwidget.AppWidgetManager;
+          import android.appwidget.AppWidgetProvider;
+          import android.content.ComponentName;
+          import android.content.Context;
+          import android.content.Intent;
+          import android.widget.RemoteViews;
+
+          public class TaskWidget extends AppWidgetProvider {
+              @Override
+              public void onUpdate(Context c, AppWidgetManager m, int[] ids) {
+                  for (int id : ids) draw(c, m, id);
+              }
+
+              static void refresh(Context c) {
+                  AppWidgetManager m = AppWidgetManager.getInstance(c);
+                  for (int id : m.getAppWidgetIds(new ComponentName(c, TaskWidget.class))) draw(c, m, id);
+              }
+
+              static void draw(Context c, AppWidgetManager m, int id) {
+                  RemoteViews rv = new RemoteViews(c.getPackageName(), R.layout.widget);
+                  String s = c.getSharedPreferences("tb", 0).getString("sum", "Open the app to set up your board.");
+                  rv.setTextViewText(R.id.txt, s);
+                  PendingIntent pi = PendingIntent.getActivity(c, 0, new Intent(c, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
+                  rv.setOnClickPendingIntent(R.id.root, pi);
+                  m.updateAppWidget(id, rv);
+              }
+          }
+          TBEOF
+          mkdir -p "src/app/src/main/res/drawable"
+          cat > "src/app/src/main/res/drawable/ic_launcher.xml" <<'TBEOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="96dp" android:height="96dp" android:viewportWidth="96" android:viewportHeight="96">
+              <path android:fillColor="#7C3AED" android:pathData="M16,0h64a16,16 0 0 1 16,16v64a16,16 0 0 1 -16,16h-64a16,16 0 0 1 -16,-16v-64a16,16 0 0 1 16,-16z"/>
+              <path android:strokeColor="#FFFFFF" android:strokeWidth="9" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M26,50 L42,66 L72,32"/>
+          </vector>
+          TBEOF
+          mkdir -p "src/app/src/main/res/drawable"
+          cat > "src/app/src/main/res/drawable/widget_bg.xml" <<'TBEOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <shape xmlns:android="http://schemas.android.com/apk/res/android">
+              <solid android:color="#FF150F2B"/>
+              <corners android:radius="18dp"/>
+          </shape>
+          TBEOF
+          mkdir -p "src/app/src/main/res/layout"
+          cat > "src/app/src/main/res/layout/widget.xml" <<'TBEOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+              android:id="@+id/root" android:layout_width="match_parent" android:layout_height="match_parent"
+              android:orientation="vertical" android:padding="14dp" android:background="@drawable/widget_bg">
+              <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                  android:text="Today" android:textColor="#A78BFA" android:textSize="12sp" android:textStyle="bold"/>
+              <TextView android:id="@+id/txt" android:layout_width="match_parent" android:layout_height="wrap_content"
+                  android:layout_marginTop="4dp" android:textColor="#FFFFFF" android:textSize="14sp"/>
+          </LinearLayout>
+          TBEOF
+          mkdir -p "src/app/src/main/res/xml"
+          cat > "src/app/src/main/res/xml/widget_info.xml" <<'TBEOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+              android:minWidth="250dp" android:minHeight="110dp" android:updatePeriodMillis="1800000"
+              android:initialLayout="@layout/widget" android:resizeMode="horizontal|vertical" android:widgetCategory="home_screen"/>
+          TBEOF
+          mkdir -p "src/"
+          cat > "src/build.gradle" <<'TBEOF'
+          plugins { id 'com.android.application' version '8.5.0' apply false }
+          TBEOF
+          mkdir -p "src/"
+          cat > "src/gradle.properties" <<'TBEOF'
+          org.gradle.jvmargs=-Xmx2g
+          android.useAndroidX=false
+          TBEOF
+          mkdir -p "src/"
+          cat > "src/settings.gradle" <<'TBEOF'
+          pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+          dependencyResolutionManagement { repositories { google(); mavenCentral() } }
+          rootProject.name = 'TaskBoard'
+          include ':app'
+          TBEOF
+      - name: Build
+        run: gradle assembleDebug
+        working-directory: src
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          files: src/app/build/outputs/apk/debug/app-debug.apk
